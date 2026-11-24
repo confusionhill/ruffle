@@ -127,6 +127,7 @@ impl ActivePlayer {
         font_database: Rc<fontdb::Database>,
         preferences: GlobalPreferences,
         file_picker: FilePicker,
+        #[cfg(feature = "lucent")] lucent_state: crate::lucent::SharedLucentState,
     ) -> Self {
         let player_id = PlayerId::new();
         let mut builder = PlayerBuilder::new();
@@ -289,6 +290,14 @@ impl ActivePlayer {
         }
         RENDER_INFO.with(|i| *i.borrow_mut() = Some(renderer.debug_info().to_string()));
 
+        #[cfg(feature = "lucent")]
+        {
+            builder = builder.with_external_interface(Box::new(DesktopExternalInterfaceProvider {
+                spoof_url: opt.player.spoof_url.clone(),
+                lucent_state: Some(lucent_state.clone()),
+            }));
+        }
+        #[cfg(not(feature = "lucent"))]
         if opt.player.dummy_external_interface.unwrap_or_default() {
             builder = builder.with_external_interface(Box::new(DesktopExternalInterfaceProvider {
                 spoof_url: opt.player.spoof_url.clone(),
@@ -311,6 +320,9 @@ impl ActivePlayer {
                 }
             }
         });
+
+        #[cfg(feature = "lucent")]
+        let navigator = crate::lucent::navigator::LoggingNavigatorBackend::new(navigator, lucent_state.clone());
 
         builder = builder
             .with_navigator(navigator)
@@ -351,6 +363,12 @@ impl ActivePlayer {
             .with_frame_rate(opt.player.frame_rate)
             .with_avm2_optimizer_enabled(opt.avm2_optimizer_enabled);
         let player = builder.build();
+
+        #[cfg(feature = "lucent")]
+        if let Ok(mut guard) = lucent_state.lock() {
+            guard.bridge.set_player(Some(player.clone()));
+            guard.is_game_loaded = false;
+        }
 
         window.set_title(&format!("Ruffle - {readable_name}"));
 
@@ -446,6 +464,7 @@ pub struct PlayerController {
     font_database: Rc<fontdb::Database>,
     preferences: GlobalPreferences,
     file_picker: FilePicker,
+    #[cfg(feature = "lucent")] lucent_state: crate::lucent::SharedLucentState,
 }
 
 impl PlayerController {
@@ -456,6 +475,7 @@ impl PlayerController {
         font_database: fontdb::Database,
         preferences: GlobalPreferences,
         file_picker: FilePicker,
+        #[cfg(feature = "lucent")] lucent_state: crate::lucent::SharedLucentState,
     ) -> Self {
         Self {
             player: None,
@@ -465,6 +485,8 @@ impl PlayerController {
             font_database: Rc::new(font_database),
             preferences,
             file_picker,
+            #[cfg(feature = "lucent")]
+            lucent_state,
         }
     }
 
@@ -484,10 +506,16 @@ impl PlayerController {
             self.font_database.clone(),
             self.preferences.clone(),
             self.file_picker.clone(),
+            #[cfg(feature = "lucent")]
+            self.lucent_state.clone(),
         ));
     }
 
     pub fn destroy(&mut self) {
+        #[cfg(feature = "lucent")]
+        if let Ok(mut guard) = self.lucent_state.lock() {
+            guard.bridge.set_player(None);
+        }
         self.player = None;
     }
 
@@ -546,7 +574,7 @@ impl PlayerId {
 pub struct PlayerRunnable(async_task::Runnable<PlayerId>);
 
 /// A bare-bones executor that schedules tasks on the winit event loop.
-struct WinitExecutor {
+pub(crate) struct WinitExecutor {
     event_loop: EventLoopProxy<RuffleEvent>,
     player_id: PlayerId,
 }

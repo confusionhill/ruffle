@@ -60,6 +60,7 @@ impl GuiController {
         font_database: &Database,
         initial_movie_url: Option<Url>,
         no_gui: bool,
+        #[cfg(feature = "lucent")] lucent_state: crate::lucent::SharedLucentState,
     ) -> anyhow::Result<Self> {
         let (instance, backend) = select_wgpu_backend(
             preferences.graphics_backends().into(),
@@ -158,6 +159,8 @@ impl GuiController {
             }),
             LaunchOptions::from(&preferences),
             preferences.clone(),
+            #[cfg(feature = "lucent")]
+            lucent_state,
         );
         let system_fonts = load_system_fonts(font_database, preferences.language());
         egui_winit.egui_ctx().set_fonts(system_fonts);

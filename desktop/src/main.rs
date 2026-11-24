@@ -13,6 +13,8 @@ mod custom_event;
 mod dbus;
 mod gui;
 mod log;
+#[cfg(feature = "lucent")]
+mod lucent;
 mod player;
 mod preferences;
 #[cfg(feature = "stats")]

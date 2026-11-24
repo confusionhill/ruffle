@@ -43,6 +43,8 @@ struct MainWindow {
     time: Instant,
     next_frame_time: Option<Instant>,
     event_loop_proxy: EventLoopProxy<RuffleEvent>,
+    #[cfg(feature = "lucent")]
+    lucent_state: crate::lucent::SharedLucentState,
 }
 
 impl MainWindow {
@@ -407,6 +409,21 @@ impl MainWindow {
         }
 
         self.check_redraw();
+
+        #[cfg(feature = "lucent")]
+        {
+            let lua_arc = if let Ok(mut guard) = self.lucent_state.lock() {
+                guard.tick_engines();
+                Some(guard.lua.clone())
+            } else {
+                None
+            };
+            if let Some(lua_arc) = lua_arc
+                && let Ok(mut lua) = lua_arc.lock()
+            {
+                lua.tick();
+            }
+        }
     }
 
     fn check_redraw(&self) {
@@ -524,6 +541,9 @@ impl ApplicationHandler<RuffleEvent> for App {
             let window = Arc::new(window);
             let font_database = self.font_database.clone();
 
+            #[cfg(feature = "lucent")]
+            let lucent_state = crate::lucent::create_shared_state();
+
             let mut gui = GuiController::new(
                 window.clone(),
                 event_loop_proxy.clone(),
@@ -531,6 +551,8 @@ impl ApplicationHandler<RuffleEvent> for App {
                 &font_database,
                 movie_url.clone(),
                 no_gui,
+                #[cfg(feature = "lucent")]
+                lucent_state.clone(),
             )
             .expect("GUI controller should be created");
 
@@ -541,6 +563,8 @@ impl ApplicationHandler<RuffleEvent> for App {
                 font_database,
                 preferences.clone(),
                 gui.file_picker(),
+                #[cfg(feature = "lucent")]
+                lucent_state.clone(),
             );
 
             if let Some(movie_url) = &movie_url {
@@ -553,6 +577,22 @@ impl ApplicationHandler<RuffleEvent> for App {
                     },
                 );
             } else {
+                #[cfg(feature = "lucent")]
+                {
+                    let loader_path = std::env::temp_dir().join("lucent-loader-animation.swf");
+                    if std::fs::write(&loader_path, crate::lucent::DEFAULT_LOADER_SWF).is_ok()
+                        && let Some(desc) = ContentDescriptor::new_local(&loader_path, None)
+                    {
+                        gui.create_movie(
+                            &mut player,
+                            LaunchOptions::from(&preferences),
+                            desc,
+                        );
+                    } else {
+                        gui.show_open_dialog();
+                    }
+                }
+                #[cfg(not(feature = "lucent"))]
                 gui.show_open_dialog();
             }
 
@@ -582,6 +622,8 @@ impl ApplicationHandler<RuffleEvent> for App {
                 time: Instant::now(),
                 next_frame_time: None,
                 event_loop_proxy,
+                #[cfg(feature = "lucent")]
+                lucent_state,
             });
         }
     }

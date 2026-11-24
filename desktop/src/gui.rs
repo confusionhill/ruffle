@@ -48,6 +48,8 @@ pub struct RuffleGui {
 
     was_suspended_before_debug: bool,
     preferences: GlobalPreferences,
+    #[cfg(feature = "lucent")]
+    lucent_state: crate::lucent::SharedLucentState,
 }
 
 impl RuffleGui {
@@ -57,6 +59,7 @@ impl RuffleGui {
         default_content: Option<ContentDescriptor>,
         default_launch_options: LaunchOptions,
         preferences: GlobalPreferences,
+        #[cfg(feature = "lucent")] lucent_state: crate::lucent::SharedLucentState,
     ) -> Self {
         Self {
             was_suspended_before_debug: false,
@@ -73,10 +76,14 @@ impl RuffleGui {
                 event_loop.clone(),
                 default_launch_options,
                 preferences.clone(),
+                #[cfg(feature = "lucent")]
+                lucent_state.clone(),
             ),
 
             event_loop,
             preferences,
+            #[cfg(feature = "lucent")]
+            lucent_state,
         }
     }
 
@@ -99,6 +106,9 @@ impl RuffleGui {
         }
 
         self.dialogs.show(&locale, egui_ctx, player.as_deref_mut());
+
+        #[cfg(feature = "lucent")]
+        crate::lucent::ui::render_lucent_windows(egui_ctx, &self.lucent_state);
 
         if let Some(player) = player {
             let was_suspended = player.debug_ui().should_suspend_player();

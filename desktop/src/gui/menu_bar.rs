@@ -20,6 +20,8 @@ pub struct MenuBar {
 
     cached_recents: Option<Vec<Recent>>,
     pub currently_opened: Option<(ContentDescriptor, LaunchOptions)>,
+    #[cfg(feature = "lucent")]
+    lucent_state: crate::lucent::SharedLucentState,
 }
 
 impl MenuBar {
@@ -37,6 +39,7 @@ impl MenuBar {
         event_loop: EventLoopProxy<RuffleEvent>,
         default_launch_options: LaunchOptions,
         preferences: GlobalPreferences,
+        #[cfg(feature = "lucent")] lucent_state: crate::lucent::SharedLucentState,
     ) -> Self {
         Self {
             event_loop,
@@ -44,6 +47,8 @@ impl MenuBar {
             cached_recents: None,
             currently_opened: None,
             preferences,
+            #[cfg(feature = "lucent")]
+            lucent_state,
         }
     }
 
@@ -102,6 +107,8 @@ impl MenuBar {
                 self.file_menu(locale, ui, dialogs, player.is_some());
                 self.view_menu(locale, ui, &mut player);
                 self.controls_menu(locale, ui, dialogs, &mut player);
+                #[cfg(feature = "lucent")]
+                crate::lucent::ui::render_lucent_menu_bar(ui, &self.lucent_state);
                 ui.menu_button( text(locale, "bookmarks-menu"), |ui| {
                     if Button::new(text(locale, "bookmarks-menu-add")).ui(ui).clicked() {
                         ui.close();

@@ -55,6 +55,10 @@ unicode-bidi = "0.3.18"
 memmap2.workspace = true
 walkdir.workspace = true
 async-task = "4.7.1"
+mlua = { version = "0.10", features = ["lua54", "vendored"], optional = true }
+serde = { workspace = true, features = ["derive"], optional = true }
+serde_json = { workspace = true, optional = true }
+encoding_rs = { workspace = true, optional = true }
 
 [target.'cfg(unix)'.dependencies]
 fontconfig = { version = "0.11.0", optional = true }
@@ -103,3 +107,6 @@ render_debug_labels = ["ruffle_render_wgpu/render_debug_labels"]
 
 # sandboxing
 sandbox = []
+
+# Lucent cross-platform automation & Lua client
+lucent = ["dep:mlua", "dep:serde", "dep:serde_json", "dep:encoding_rs"]

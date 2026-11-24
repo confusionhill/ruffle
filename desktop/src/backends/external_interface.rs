@@ -4,6 +4,8 @@ use url::Url;
 
 pub struct DesktopExternalInterfaceProvider {
     pub spoof_url: Option<Url>,
+    #[cfg(feature = "lucent")]
+    pub lucent_state: Option<crate::lucent::SharedLucentState>,
 }
 
 fn is_location_href(code: &str) -> bool {
@@ -37,6 +39,18 @@ impl ExternalInterfaceProvider for DesktopExternalInterfaceProvider {
             }
 
             tracing::warn!("Trying to call eval with ExternalInterface: {args:?}");
+            return ExternalValue::Undefined;
+        }
+
+        #[cfg(feature = "lucent")]
+        if let Some(ref state) = self.lucent_state
+            && let Ok(mut guard) = state.lock()
+        {
+            let json_args: Vec<serde_json::Value> = args
+                .iter()
+                .map(crate::lucent::bridge::external_value_to_json)
+                .collect();
+            guard.handle_external_call(name, &json_args);
             return ExternalValue::Undefined;
         }
 
